@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FC Kariyer Simülatörü — Final</title>
+  <style>
+    body{background:#0f1724;color:#fff;font-family:Inter,system-ui,Roboto,Arial;display:flex;justify-content:center;padding:40px}
+    .card{width:480px;background:#111827;padding:24px;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,0.6)}
+    h2{margin:0 0 8px}
+    label{font-weight:600;margin-top:8px;display:block;color:#cbd5e1}
+    select,button{width:100%;padding:12px;margin-top:10px;border-radius:8px;border:none;font-size:15px;background:rgba(255,255,255,0.02);color:inherit}
+    button{background:linear-gradient(90deg,#2ea3ff,#146bff);color:#012033;font-weight:700;cursor:pointer}
+    #result{margin-top:18px;font-size:18px;font-weight:700;text-align:center;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02)}
+    .muted{color:#9fb0c8;font-size:13px;margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="card" role="main">
+    <h2>FC Kariyer Simülatörü — Final</h2>
+
+    <label>Lig Seç</label>
+    <select id="league"><option value="">Lig seç...</option></select>
+
+    <label>Takım (Sen)</label>
+    <select id="teamA"><option value="">Takım seç...</option></select>
+
+    <label>Rakip Takım</label>
+    <select id="teamB"><option value="">Rakip seç...</option></select>
+
+    <label>Ev / Deplasman</label>
+    <select id="location">
+      <option value="home">Ev Sahibi (sen evdesin)</option>
+      <option value="away">Deplasman (rakip evinde)</option>
+    </select>
+
+    <button id="simulate">Simüle Et</button>
+
+    <div id="result" aria-live="polite"></div>
+    <div class="muted">Not: Ev avantajı +10%; %1 bol gollü; %0.15 manyak gollü; %0.5 büyük takım tek taraflı galibiyeti.</div>
+  </div>
+
+<script>
+/* ====== TAKIM LİSTELERİ (5 büyük + Süper Lig) ====== */
+const data = {
+  "Premier League":["Arsenal","Aston Villa","Bournemouth","Brentford","Brighton","Chelsea","Crystal Palace","Everton","Fulham","Liverpool","Luton Town","Manchester City","Manchester United","Newcastle United","Nottingham Forest","Sheffield United","Tottenham Hotspur","West Ham United","Wolves","Burnley"],
+  "La Liga":["Barcelona","Real Madrid","Atletico Madrid","Sevilla","Real Sociedad","Valencia","Villarreal","Real Betis","Athletic Club","Celta Vigo","Granada","Getafe","Mallorca","Rayo Vallecano","Espanyol","Osasuna","Elche","Cadiz","Almeria","Girona"],
+  "Serie A":["Inter","AC Milan","Juventus","Napoli","Roma","Lazio","Atalanta","Fiorentina","Torino","Sassuolo","Bologna","Empoli","Udinese","Monza","Lecce","Spezia","Genoa","Salernitana","Frosinone","Cremonese"],
+  "Bundesliga":["Bayern Munich","Borussia Dortmund","RB Leipzig","Bayer Leverkusen","VfL Wolfsburg","Eintracht Frankfurt","Borussia M'gladbach","VfB Stuttgart","FC Koln","Union Berlin","Hoffenheim","Hertha BSC","Mainz","Freiburg","Werder Bremen","Heidenheim","St Pauli","Schalke 04"],
+  "Ligue 1":["Paris Saint-Germain","Marseille","Monaco","Lille","Lyon","Nice","Rennes","Lens","Montpellier","Nantes","Toulouse","Brest","Strasbourg","Reims","Metz","Angers","Clermont","Ajaccio"],
+  "Süper Lig":["Galatasaray","Fenerbahçe","Beşiktaş","Trabzonspor","Başakşehir","Göztepe","Kasımpaşa","Kayserispor","Sivasspor","Antalyaspor","Gaziantep FK","Gençlerbirliği","Hatayspor","Ankaragücü","Rizespor","Giresunspor","Konyaspor","Alanyaspor","İstanbulspor","Samsunspor"]
+};
+
+/* ====== ASSISTANT TARZI DENGELİ TAKIM GÜÇLERİ ====== */
+const strengths = {
+  "Premier League":{"Manchester City":91,"Liverpool":86,"Arsenal":85,"Tottenham Hotspur":83,"Manchester United":82,"Newcastle United":81,"Chelsea":82,"Brighton":77,"Aston Villa":79,"West Ham United":79,"Wolves":75,"Brentford":75,"Fulham":75,"Everton":74,"Bournemouth":74,"Sheffield United":70,"Nottingham Forest":73,"Luton Town":70,"Burnley":72,"Crystal Palace":75},
+  "La Liga":{"Real Madrid":92,"Barcelona":88,"Atletico Madrid":86,"Sevilla":78,"Real Sociedad":82,"Villarreal":80,"Real Betis":79,"Athletic Club":80,"Valencia":76,"Celta Vigo":75,"Girona":82,"Granada":72,"Getafe":74,"Mallorca":73,"Rayo Vallecano":74,"Espanyol":72,"Osasuna":75,"Elche":70,"Cadiz":72,"Almeria":71},
+  "Serie A":{"Inter":86,"AC Milan":84,"Juventus":85,"Napoli":84,"Roma":81,"Atalanta":82,"Lazio":80,"Fiorentina":79,"Torino":75,"Bologna":78,"Sassuolo":74,"Udinese":73,"Genoa":73,"Empoli":71,"Monza":74,"Lecce":71,"Spezia":70,"Salernitana":70,"Frosinone":69,"Cremonese":70},
+  "Bundesliga":{"Bayern Munich":90,"Bayer Leverkusen":87,"Borussia Dortmund":84,"RB Leipzig":83,"VfL Wolfsburg":77,"Eintracht Frankfurt":79,"VfB Stuttgart":81,"Freiburg":80,"Union Berlin":77,"Hoffenheim":76,"FC Koln":74,"Werder Bremen":74,"Hertha BSC":72,"Mainz":74,"Heidenheim":71,"St Pauli":72,"Schalke 04":73,"Bayer Leverkusen II":60},
+  "Ligue 1":{"Paris Saint-Germain":89,"Monaco":83,"Lille":82,"Marseille":80,"Lens":82,"Nice":80,"Lyon":78,"Rennes":80,"Montpellier":75,"Nantes":74,"Toulouse":75,"Brest":77,"Strasbourg":74,"Reims":76,"Metz":71,"Angers":70,"Clermont":72,"Ajaccio":69},
+  "Süper Lig":{"Fenerbahçe":82,"Galatasaray":82,"Beşiktaş":79,"Trabzonspor":77,"Başakşehir":75,"Alanyaspor":74,"Konyaspor":73,"Kayserispor":74,"Antalyaspor":72,"Sivasspor":72,"Giresunspor":69,"Rizespor":70,"Gaziantep FK":71,"Hatayspor":70,"Kasımpaşa":71,"Göztepe":72,"İstanbulspor":68,"Samsunspor":70,"Ankaragücü":71,"Gençlerbirliği":69}
+};
+
+/* ====== DOM ====== */
+const leagueSelect = document.getElementById('league');
+const teamA = document.getElementById('teamA');
+const teamB = document.getElementById('teamB');
+const locationSel = document.getElementById('location');
+const resultDiv = document.getElementById('result');
+const simulateBtn = document.getElementById('simulate');
+
+/* populate leagues */
+Object.keys(data).forEach(l => {
+  const o = document.createElement('option'); o.value = l; o.textContent = l;
+  leagueSelect.appendChild(o);
+});
+
+/* populate teams when league changes */
+leagueSelect.addEventListener('change', () => {
+  const l = leagueSelect.value;
+  teamA.innerHTML = '<option value="">Takım seç...</option>';
+  teamB.innerHTML = '<option value="">Rakip seç...</option>';
+  if (!l) return;
+  data[l].forEach(t => {
+    const a = document.createElement('option'); a.value = t; a.textContent = t; teamA.appendChild(a);
+    const b = document.createElement('option'); b.value = t; b.textContent = t; teamB.appendChild(b);
+  });
+});
+
+/* helper: clamp */
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+/* simulate */
+simulateBtn.addEventListener('click', () => {
+  const league = leagueSelect.value;
+  const home = teamA.value;
+  const away = teamB.value;
+  if (!league || !home || !away) { resultDiv.textContent = 'Lig ve takımları seç!'; return; }
+  if (home === away) { resultDiv.textContent = 'Aynı takımlar olamaz!'; return; }
+
+  let ratingHome = strengths[league][home] ?? 72;
+  let ratingAway = strengths[league][away] ?? 71;
+
+  // Ev avantajı 1.10 (ev sahibi güç çarpanı)
+  if (locationSel.value === 'home') ratingHome *= 1.10;
+  else ratingAway *= 1.10;
+
+  // Temel gol üretimi (düşük skorlu gerçekçi)
+  // Using a simple expected-goal style formula scaled to keep low scores
+  let expHome = 0.22 + (ratingHome / 100) * 0.92;
+  let expAway = 0.22 + (ratingAway / 100) * 0.92;
+
+  // small form randomness
+  expHome *= (0.88 + Math.random() * 0.24);
+  expAway *= (0.88 + Math.random() * 0.24);
+
+  expHome = clamp(expHome, 0.10, 3.0);
+  expAway = clamp(expAway, 0.10, 3.0);
+
+  // sample goals via Poisson-ish approximation (randomized rounding)
+  let homeGoals = Math.max(0, Math.round(expHome + Math.random() * 1.2));
+  let awayGoals = Math.max(0, Math.round(expAway + Math.random() * 1.2));
+
+  /* ====== SPECIAL EVENTS ====== */
+
+  // %1 BOL GOLLÜ (ör. 3-2, 4-3 tarzı)
+  if (Math.random() < 0.01) {
+    homeGoals += Math.floor(Math.random() * 3) + 2; // +2..+4
+    awayGoals += Math.floor(Math.random() * 3) + 2;
+  }
+
+  // %0.15 (0.0015) ÇILGIN GOLLÜ (4-4, 5-5 vb.)
+  if (Math.random() < 0.0015) {
+    homeGoals = Math.floor(Math.random() * 4) + 4; // 4..7
+    awayGoals = Math.floor(Math.random() * 4) + 4;
+  }
+
+  // %0.5 (0.005) BÜYÜK TAKIM TEK TARAFLI DOMİNASYONU
+  const bigTeams = ["Real Madrid","Barcelona","Bayern Munich","Paris Saint-Germain","Manchester City","Liverpool","Arsenal","Juventus","Inter","AC Milan","Galatasaray","Fenerbahçe","Beşiktaş"];
+  const homeBig = bigTeams.includes(home);
+  const awayBig = bigTeams.includes(away);
+
+  if (Math.random() < 0.005 && (homeBig !== awayBig)) {
+    if (homeBig) {
+      homeGoals = Math.max(homeGoals, Math.floor(Math.random() * 3) + 4); // 4..6
+      awayGoals = Math.min(awayGoals, Math.floor(Math.random() * 2)); // 0..1
+    } else {
+      awayGoals = Math.max(awayGoals, Math.floor(Math.random() * 3) + 4);
+      homeGoals = Math.min(homeGoals, Math.floor(Math.random() * 2));
+    }
+  }
+
+  // final safety clamps to avoid weird negatives
+  homeGoals = Math.max(0, homeGoals);
+  awayGoals = Math.max(0, awayGoals);
+
+  // display
+  resultDiv.textContent = `${home} ${homeGoals} - ${awayGoals} ${away}`;
+});
+</script>
+</body>
+</html>
